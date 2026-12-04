@@ -1,0 +1,84 @@
+# ---------------------------------------------------------------------------
+# Example reverse proxy for the Seller Bot website.
+# Copy to /etc/nginx/sites-available/seller-bot.conf, replace every
+# <PLACEHOLDER>, then enable the site and reload nginx.
+# ---------------------------------------------------------------------------
+
+upstream seller_bot_app {
+    server 127.0.0.1:3000;
+    keepalive 32;
+}
+
+# Redirect all plain HTTP traffic to HTTPS.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name <YOUR_DOMAIN>;
+
+    # Keep ACME challenges reachable if you use Let's Encrypt.
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name <YOUR_DOMAIN>;
+
+    ssl_certificate     /etc/letsencrypt/live/<YOUR_DOMAIN>/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/<YOUR_DOMAIN>/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+
+    # The site accepts no uploads; the contact payload is small.
+    client_max_body_size 2m;
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml;
+    gzip_min_length 1024;
+    gzip_vary on;
+
+    # Next.js hashed assets are immutable.
+    location /_next/static/ {
+        proxy_pass http://seller_bot_app;
+        proxy_http_version 1.1;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location / {
+        proxy_pass http://seller_bot_app;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 60s;
+        proxy_send_timeout 60s;
+    }
+
+    # Health endpoint is not for public consumption.
+    location = /api/health {
+        allow 127.0.0.1;
+        deny all;
+        proxy_pass http://seller_bot_app;
+        proxy_set_header Host $host;
+    }
+
+    # Defence in depth: the app already sends these headers.
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    access_log /var/log/nginx/seller-bot.access.log;
+    error_log  /var/log/nginx/seller-bot.error.log;
+}

@@ -1,0 +1,21 @@
+node_modules
+.next
+.git
+.gitignore
+npm-debug.log*
+Dockerfile
+docker-compose.yml
+docs
+docker
+coverage
+playwright-report
+test-results
+tests
+.env
+.env.*
+!.env.example
+*.tar
+*.md
+!README.md
+# Article bodies are read at build time and must reach the builder stage.
+!src/content/blog/*.md

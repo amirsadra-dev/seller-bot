@@ -1,0 +1,25 @@
+name: seller-bot
+
+services:
+  web:
+    build:
+      context: .
+      target: runner
+      args:
+        # Baked into the prerendered HTML, sitemap and structured data.
+        SITE_URL: ${SITE_URL:-http://localhost:3000}
+        # Leave empty until a verified bot link exists; the CTA then falls back
+        # to /contact instead of rendering a dead link.
+        BALE_BOT_URL: ${BALE_BOT_URL:-}
+        GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
+        BING_SITE_VERIFICATION: ${BING_SITE_VERIFICATION:-}
+    restart: unless-stopped
+    init: true
+    environment:
+      SITE_URL: ${SITE_URL:-http://localhost:3000}
+      # Contact delivery (server-only). Without it the form reports that the
+      # service is unavailable instead of pretending the message was sent.
+      CONTACT_WEBHOOK_URL: ${CONTACT_WEBHOOK_URL:-}
+      CONTACT_WEBHOOK_SECRET: ${CONTACT_WEBHOOK_SECRET:-}
+    ports:
+      - "${APP_PORT:-3000}:3000"
